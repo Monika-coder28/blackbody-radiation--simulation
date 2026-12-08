@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Black Body Radiation Simulation</title>
+<style>
+body{
+font-family: Arial;
+text-align:center;
+background:#111;
+color:white;
+}
+canvas{
+background:black;
+border:1px solid white;
+}
+</style>
+</head>
+
+<body>
+
+<h2>Black Body Radiation Simulation</h2>
+
+Temperature:
+<input type="range" id="temp" min="1000" max="10000" value="3000">
+<span id="value">3000 K</span>
+
+<br><br>
+
+<canvas id="graph" width="600" height="300"></canvas>
+
+<script>
+
+let canvas=document.getElementById("graph");
+let ctx=canvas.getContext("2d");
+let slider=document.getElementById("temp");
+let value=document.getElementById("value");
+
+function drawGraph(T){
+
+ctx.clearRect(0,0,600,300);
+
+ctx.beginPath();
+
+for(let x=0;x<600;x++){
+
+let wavelength = x/60 + 0.1;
+let intensity = (1/(Math.pow(wavelength,5))) *
+(1/(Math.exp(5000/(wavelength*T))-1));
+
+let y = 300 - intensity*1000000;
+
+ctx.lineTo(x,y);
+}
+
+ctx.strokeStyle="yellow";
+ctx.stroke();
+
+}
+
+slider.oninput=function(){
+
+value.innerText=this.value+" K";
+drawGraph(this.value);
+
+}
+
+drawGraph(3000);
+
+</script>
+
+</body>
+</html>
+
