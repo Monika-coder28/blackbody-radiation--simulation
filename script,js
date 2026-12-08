@@ -1,0 +1,234 @@
+const pCanvas = document.getElementById('photonCanvas');
+const pCtx = pCanvas.getContext('2d');
+const sCanvas = document.getElementById('spectrumCanvas');
+const sCtx = sCanvas.getContext('2d');
+
+const slider = document.getElementById('tempSlider');
+const toggleBtn = document.getElementById('toggleBtn');
+const modeBadge = document.getElementById('modeBadge');
+
+let T = 6364;
+let autoCycle = true;
+let cycleDir = 1;
+let photons = [];
+
+function kelvinToRGB(kelvin) {
+  let temp = kelvin / 100;
+  let r, g, b;
+  if (temp <= 66) {
+    r = 255;
+    g = 99.4708025861 * Math.log(temp) - 161.1195681661;
+    b = temp <= 19 ? 0 : 138.5177312231 * Math.log(temp - 10) - 305.0447927307;
+  } else {
+    r = 329.698727446 * Math.pow(temp - 60, -0.1332047592);
+    g = 288.1221695283 * Math.pow(temp - 60, -0.0755148492);
+    b = 255;
+  }
+  return {
+    r: Math.min(255, Math.max(0, Math.round(r))),
+    g: Math.min(255, Math.max(0, Math.round(g))),
+    b: Math.min(255, Math.max(0, Math.round(b)))
+  };
+}
+
+function wavelengthToColor(wl) {
+  let r = 0, g = 0, b = 0;
+  if (wl < 380) { r = 130; g = 60; b = 255; }
+  else if (wl < 440) { r = -(wl - 440) / 60 * 255; b = 255; }
+  else if (wl < 490) { g = (wl - 440) / 50 * 255; b = 255; }
+  else if (wl < 510) { g = 255; b = -(wl - 510) / 20 * 255; }
+  else if (wl < 580) { r = (wl - 510) / 70 * 255; g = 255; }
+  else if (wl < 645) { r = 255; g = -(wl - 645) / 65 * 255; }
+  else if (wl <= 750) { r = 255; }
+  else { r = 220; g = 40; b = 40; }
+  return `rgb(${Math.round(r)}, ${Math.round(g)}, ${Math.round(b)})`;
+}
+
+function getStarClassification(temp) {
+  if (temp < 3500) return { name: "Red Dwarf / Giant (M-Type)", short: "Red Dwarf" };
+  if (temp < 5000) return { name: "Orange Dwarf (K-Type)", short: "Orange Dwarf" };
+  if (temp < 6500) return { name: "Yellow Dwarf (Sun / G-Type)", short: "Yellow Dwarf" };
+  if (temp < 8500) return { name: "White Star (Sirius A / A-Type)", short: "Sirius A" };
+  return { name: "Blue Giant (Rigel / B-Type)", short: "Blue Giant" };
+}
+
+function planck(wlMeters, temp) {
+  const h = 6.626e-34;
+  const c = 3.0e8;
+  const k = 1.381e-23;
+  const exponent = (h * c) / (wlMeters * k * temp);
+  if (exponent > 700) return 0;
+  return (2 * h * c * c) / (Math.pow(wlMeters, 5) * (Math.exp(exponent) - 1));
+}
+
+function updateUI() {
+  const rgb = kelvinToRGB(T);
+  const colorStr = `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`;
+  const starOrb = document.getElementById('starOrb');
+  starOrb.style.background = `radial-gradient(circle at 35% 35%, #fff, ${colorStr} 65%, rgba(${rgb.r},${rgb.g},${rgb.b},0.2))`;
+  starOrb.style.boxShadow = `0 0 45px rgba(${rgb.r}, ${rgb.g}, ${rgb.b}, 0.75)`;
+
+  const peakNm = Math.round(2897771 / T);
+  const powerMW = ((5.67e-8 * Math.pow(T, 4)) / 1e6).toFixed(1);
+  const starInfo = getStarClassification(T);
+  const band = peakNm < 380 ? "Ultraviolet" : peakNm <= 750 ? "Visible" : "Infrared";
+
+  document.getElementById('tempDisplay').innerText = Math.round(T).toLocaleString();
+  document.getElementById('hudTemp').innerText = Math.round(T).toLocaleString() + " K";
+  document.getElementById('starClass').innerText = starInfo.name;
+  document.getElementById('hudPhase').innerText = starInfo.short;
+  document.getElementById('peakRowVal').innerText = peakNm + " nm";
+  document.getElementById('propPeak').innerText = peakNm + " nm";
+  document.getElementById('propBand').innerText = band;
+  document.getElementById('propPower').innerText = powerMW + " MW/m²";
+}
+
+function drawSpectrum() {
+  const W = sCanvas.width;
+  const H = sCanvas.height;
+  sCtx.clearRect(0, 0, W, H);
+
+  const minNm = 100;
+  const maxNm = 2500;
+  const peakNm = 2897771 / T;
+  const maxVal = planck(peakNm * 1e-9, T);
+
+  const visStart = ((380 - minNm) / (maxNm - minNm)) * W;
+  const visEnd = ((750 - minNm) / (maxNm - minNm)) * W;
+  const grad = sCtx.createLinearGradient(visStart, 0, visEnd, 0);
+  grad.addColorStop(0.0, "rgba(138, 43, 226, 0.35)");
+  grad.addColorStop(0.25, "rgba(0, 120, 255, 0.35)");
+  grad.addColorStop(0.5, "rgba(0, 255, 100, 0.35)");
+  grad.addColorStop(0.75, "rgba(255, 220, 0, 0.35)");
+  grad.addColorStop(1.0, "rgba(255, 30, 30, 0.35)");
+
+  sCtx.save();
+  sCtx.beginPath();
+  sCtx.moveTo(0, H - 20);
+  for (let x = 0; x <= W; x += 3) {
+    const nm = minNm + (x / W) * (maxNm - minNm);
+    const val = planck(nm * 1e-9, T) / maxVal;
+    const y = (H - 20) - val * (H - 45);
+    sCtx.lineTo(x, y);
+  }
+  sCtx.lineTo(W, H - 20);
+  sCtx.closePath();
+  sCtx.clip();
+  sCtx.fillStyle = grad;
+  sCtx.fillRect(visStart, 0, visEnd - visStart, H);
+  sCtx.restore();
+
+  sCtx.beginPath();
+  for (let x = 0; x <= W; x += 2) {
+    const nm = minNm + (x / W) * (maxNm - minNm);
+    const val = planck(nm * 1e-9, T) / maxVal;
+    const y = (H - 20) - val * (H - 45);
+    if (x === 0) sCtx.moveTo(x, y);
+    else sCtx.lineTo(x, y);
+  }
+  sCtx.strokeStyle = "#f8fafc";
+  sCtx.lineWidth = 2.5;
+  sCtx.stroke();
+
+  sCtx.fillStyle = "#64748b";
+  sCtx.font = "11px sans-serif";
+ const ticks = new Array(300, 700, 1200, 1800, 2300);
+
+
+  for (let i = 0; i < ticks.length; i++) {
+    const nm = ticks[i];
+    const x = ((nm - minNm) / (maxNm - minNm)) * W;
+    sCtx.fillText(nm + " nm", x - 18, H - 5);
+  }
+}
+
+function updatePhotons() {
+  const W = pCanvas.width;
+  const H = pCanvas.height;
+  const cx = W / 2;
+  const cy = H / 2;
+  const radius = 58;
+
+  pCtx.fillStyle = "rgba(4, 6, 11, 0.28)";
+  pCtx.fillRect(0, 0, W, H);
+
+  const spawnCount = Math.min(18, Math.max(2, Math.floor(T / 700)));
+  const peakNm = 2897771 / T;
+
+  for (let i = 0; i < spawnCount; i++) {
+    const angle = Math.random() * Math.PI * 2;
+    const wl = Math.max(250, Math.min(1100, peakNm * (0.65 + Math.random() * 0.9)));
+    const speed = 2.2 + Math.random() * 2.5;
+    photons.push({
+      x: cx + Math.cos(angle) * radius,
+      y: cy + Math.sin(angle) * radius,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      color: wavelengthToColor(wl),
+      life: 1.0
+    });
+  }
+
+  for (let i = photons.length - 1; i >= 0; i--) {
+    const p = photons[i];
+    p.x += p.vx;
+    p.y += p.vy;
+    p.life -= 0.014;
+
+    if (p.life <= 0 || p.x < 0 || p.x > W || p.y < 0 || p.y > H) {
+      photons.splice(i, 1);
+      continue;
+    }
+
+    pCtx.beginPath();
+    pCtx.moveTo(p.x, p.y);
+    pCtx.lineTo(p.x - p.vx * 4, p.y - p.vy * 4);
+    pCtx.strokeStyle = p.color;
+    pCtx.globalAlpha = p.life;
+    pCtx.lineWidth = 2;
+    pCtx.stroke();
+  }
+  pCtx.globalAlpha = 1.0;
+
+  const rgb = kelvinToRGB(T);
+  const glow = pCtx.createRadialGradient(cx, cy, radius * 0.2, cx, cy, radius * 1.9);
+  glow.addColorStop(0, "#ffffff");
+  glow.addColorStop(0.45, `rgb(${rgb.r}, ${rgb.g}, ${rgb.b})`);
+  glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+
+  pCtx.beginPath();
+  pCtx.arc(cx, cy, radius * 1.9, 0, Math.PI * 2);
+  pCtx.fillStyle = glow;
+  pCtx.fill();
+
+  document.getElementById('hudPhotons').innerText = photons.length;
+  document.getElementById('propPhotons').innerText = photons.length;
+}
+
+function animate() {
+  if (autoCycle) {
+    T += 25 * cycleDir;
+    if (T >= 14500) cycleDir = -1;
+    if (T <= 2000) cycleDir = 1;
+    slider.value = Math.round(T);
+  }
+  updateUI();
+  drawSpectrum();
+  updatePhotons();
+  requestAnimationFrame(animate);
+}
+
+slider.addEventListener('input', () => {
+  autoCycle = false;
+  toggleBtn.innerText = "▶ RESUME AUTO-CYCLE";
+  modeBadge.innerText = "● MANUAL TEMPERATURE";
+  T = Number(slider.value);
+});
+
+toggleBtn.addEventListener('click', () => {
+  autoCycle = !autoCycle;
+  toggleBtn.innerText = autoCycle ? "❚❚ PAUSE AUTO-CYCLE" : "▶ RESUME AUTO-CYCLE";
+  modeBadge.innerText = autoCycle ? "↻ AUTO-CYCLING TEMPERATURE" : "● MANUAL TEMPERATURE";
+});
+
+animate();

@@ -1,73 +1,84 @@
-<!DOCTYPE html>
-<html>
-<head>
-<title>Black Body Radiation Simulation</title>
-<style>
-body{
-font-family: Arial;
-text-align:center;
-background:#111;
-color:white;
-}
-canvas{
-background:black;
-border:1px solid white;
-}
-</style>
-</head>
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Planck's Law — Live Blackbody Radiation Simulation</title>
+  <link rel="stylesheet" href="style.css">
+</head>
 <body>
 
-<h2>Black Body Radiation Simulation</h2>
+<header>
+  <div class="subtitle">Planck's Law — Interactive Blackbody Simulation</div>
+  <div class="badges">
+    <span class="badge live">● LIVE</span>
+    <span class="badge auto" id="modeBadge">↻ AUTO-CYCLING TEMPERATURE</span>
+  </div>
+</header>
 
-Temperature:
-<input type="range" id="temp" min="1000" max="10000" value="3000">
-<span id="value">3000 K</span>
+<div class="dashboard">
+  <div class="left-col">
+    <div class="card">
+      <div class="card-title">Live Photon Emission — Real-Time Particle Simulation</div>
+      <canvas id="photonCanvas" width="760" height="310"></canvas>
+      <div class="hud">
+        <div>T = <span id="hudTemp">6,364 K</span></div>
+        <div>Photons: <span id="hudPhotons">0</span></div>
+        <div>Phase: <span id="hudPhase">Yellow Dwarf</span></div>
+      </div>
+    </div>
 
-<br><br>
+    <div class="card">
+      <div class="card-title">Real-Time Planck Spectrum — B(λ, T)</div>
+      <canvas id="spectrumCanvas" width="760" height="190"></canvas>
+    </div>
+  </div>
 
-<canvas id="graph" width="600" height="300"></canvas>
+  <div class="right-col">
+    <div class="card">
+      <div class="card-title">Radiating Body</div>
+      <div class="star-box">
+        <div class="star-orb" id="starOrb"></div>
+        <div class="temp-readout"><span id="tempDisplay">6,364</span> <small>K</small></div>
+        <div class="star-class" id="starClass">Yellow Dwarf (Sun)</div>
+        <div class="peak-row">
+          <span>Peak λ (Wien's Law)</span>
+          <strong id="peakRowVal">455 nm</strong>
+        </div>
+      </div>
+    </div>
 
-<script>
+    <div class="card">
+      <div class="card-title">Temperature Control & Auto-Cycle</div>
+      <input type="range" id="tempSlider" min="1500" max="15000" value="6364">
+      <button id="toggleBtn">❚❚ PAUSE AUTO-CYCLE</button>
+    </div>
 
-let canvas=document.getElementById("graph");
-let ctx=canvas.getContext("2d");
-let slider=document.getElementById("temp");
-let value=document.getElementById("value");
+    <div class="card">
+      <div class="card-title">Physical Properties</div>
+      <div class="props-grid">
+        <div class="prop-item">
+          <div class="prop-label">Peak λ</div>
+          <div class="prop-val" id="propPeak">455 nm</div>
+        </div>
+        <div class="prop-item">
+          <div class="prop-label">Dominant Band</div>
+          <div class="prop-val" id="propBand">Visible</div>
+        </div>
+        <div class="prop-item">
+          <div class="prop-label">Power (σT⁴)</div>
+          <div class="prop-val" id="propPower">93.0 MW/m²</div>
+        </div>
+        <div class="prop-item">
+          <div class="prop-label">Active Photons</div>
+          <div class="prop-val" id="propPhotons">0</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
 
-function drawGraph(T){
-
-ctx.clearRect(0,0,600,300);
-
-ctx.beginPath();
-
-for(let x=0;x<600;x++){
-
-let wavelength = x/60 + 0.1;
-let intensity = (1/(Math.pow(wavelength,5))) *
-(1/(Math.exp(5000/(wavelength*T))-1));
-
-let y = 300 - intensity*1000000;
-
-ctx.lineTo(x,y);
-}
-
-ctx.strokeStyle="yellow";
-ctx.stroke();
-
-}
-
-slider.oninput=function(){
-
-value.innerText=this.value+" K";
-drawGraph(this.value);
-
-}
-
-drawGraph(3000);
-
-</script>
-
+<script src="script.js"></script>
 </body>
 </html>
-
